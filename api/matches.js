@@ -1,10 +1,13 @@
 let cache = { t: 0, data: null };
 
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
-const status = (s) =>
-  ["IN_PLAY", "PAUSED"].includes(s) ? "live" :
-  s === "FINISHED" ? "done" :
-  ["SCHEDULED", "TIMED"].includes(s) ? "next" : "other";
+const status = (s, utc) => {
+  if (["IN_PLAY", "PAUSED"].includes(s)) return "live";
+  if (s === "FINISHED") return "done";
+  if (["SCHEDULED", "TIMED"].includes(s))
+    return Date.now() - new Date(utc) > 150 * 60 * 1000 ? "done" : "next";
+  return "other";
+};
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate");
@@ -18,13 +21,14 @@ module.exports = async (req, res) => {
       .map((m) => ({
         id: m.id,
         league: m.competition.name,
-        status: status(m.status),
+        le: m.competition.emblem,
+        status: status(m.status, m.utcDate),
         utc: m.utcDate,
         a: m.homeTeam.shortName || m.homeTeam.name,
-        at: m.homeTeam.tla,
+        ac: m.homeTeam.crest,
         as: m.score.fullTime.home,
         b: m.awayTeam.shortName || m.awayTeam.name,
-        bt: m.awayTeam.tla,
+        bc: m.awayTeam.crest,
         bs: m.score.fullTime.away,
       }))
       .filter((m) => m.status !== "other");
